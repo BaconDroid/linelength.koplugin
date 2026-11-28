@@ -147,7 +147,7 @@ print(string.format("before: median %s (min %s, max %s)", tostring(before.median
 -- The book has to start outside the band for the tune to have anything to do. The margins are set
 -- wide or narrow to get there; at some text sizes the band is reached either way, and then the tune
 -- has nothing to do, which is a result in itself.
-local starts_outside = not AutoTune.inBand(before.median)
+local starts_outside = not AutoTune.inBand(before.median, limits)
 if starts_outside then
     if before.median > limits.band_max then
         check("the lines are too long to begin with", true, before.median .. " characters")
@@ -176,7 +176,7 @@ check("the auto-tune changed the layout when it could", result.changed == margin
     tostring(result.changed) .. ", margins moved: " .. tostring(margins_moved))
 -- The tune ends in the band, unless the margins cannot get there: a text too small for the band
 -- cannot be shortened by the margins alone, and the tune stops at the bound.
-if AutoTune.inBand(result.chars) then
+if AutoTune.inBand(result.chars, limits) then
     check("the line length is now in the band", true, tostring(result.chars))
 else
     check("the tune went as far as the margins go", layout.h_page_margins[1] == limits.margin_max
