@@ -23,10 +23,6 @@ AutoTune.MARGIN_CEILING = 200
 AutoTune.BAND_FLOOR = 30
 AutoTune.BAND_CEILING = 80
 
--- The band the reader can move, held to the range the menu's steppers offer.
-AutoTune.BAND_FLOOR = 30
-AutoTune.BAND_CEILING = 80
-
 -- How many characters the line length may change in one step.
 AutoTune.MAX_CHARS_PER_STEP = 6
 
