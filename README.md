@@ -73,7 +73,7 @@ in the settings.
 
 | Setting                           | What it means                                         | Default |
 |:----------------------------------|:------------------------------------------------------|--------:|
-| Auto-tune on a book's first page  | tunes a book every time it opens at its first page    |     off |
+| Line length: auto-tune            | tunes a book every time it opens at its first page    |     off |
 | Shortest line                     | the low end of the band the tuning aims the lines at  |      56 |
 | Longest line                      | the high end of the band                              |      60 |
 | Smallest margin                   | how narrow the margins may go                         |      10 |

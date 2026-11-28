@@ -1559,7 +1559,7 @@ local function tests_sample()
     for _i, item in ipairs(menu) do
         if item.text_func then
             local text = item.text_func()
-            if type(text) == "string" and text:find("Auto%-tune") then
+            if type(text) == "string" and text:find("auto%-tune") then
                 found_switch = true
             end
         end
@@ -1573,13 +1573,15 @@ local function tests_sample()
     -- The switch is the first entry, and it flips the setting and keeps it.
     local switch = menu[1]
     expect("the switch comes first", type(switch), "table")
-    local switch_text = switch.text_func and switch.text_func()
-    expect("the switch says it is the auto-tune's", switch_text and switch_text:find("Auto%-tune") ~= nil, true)
+    G_reader_settings.data = {}
+    expect("the switch reads off to start", switch.text_func(), "Line length: auto-tune off")
     local before = settings_plugin:settings().enabled
     switch.callback()
     expect("the switch flips the setting", settings_plugin:settings().enabled, not before)
+    expect("the switch says it is on", switch.text_func(), "Line length: auto-tune on")
     switch.callback()
     expect("and flips it back", settings_plugin:settings().enabled, before)
+    expect("and reads off again", switch.text_func(), "Line length: auto-tune off")
 
     -- A number goes up and down by one.
     local margin_item = nil

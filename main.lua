@@ -524,8 +524,8 @@ function LineLength:settingsMenu()
     -- The switch stays open on its own menu: it is one of the settings, not a way out of them.
     local switch = {
         text_func = function()
-            return settings.enabled and _("Auto-tune on a book's first page: on")
-                or _("Auto-tune on a book's first page: off")
+            return settings.enabled and _("Line length: auto-tune on")
+                or _("Line length: auto-tune off")
         end,
         keep_menu_open = true,
         callback = function()
