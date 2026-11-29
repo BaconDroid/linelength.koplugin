@@ -76,12 +76,12 @@ in the settings.
 | Line length: auto-tune            | tunes a book every time it opens at its first page    |     off |
 | Line length: tune message         | says what the automatic tune did, at book open        |      on |
 | Band: 56 to 60                    | the low end and the high end, in one picker           |   56-60 |
-| Smallest margin                   | how narrow the margins may go                         |      10 |
-| Biggest margin                    | how wide the margins may go                           |      50 |
+| Margins: 10 to 50                 | how far the margins may go, in one picker             |   10-50 |
 
 Tapping a number opens the reader's own picker: two arrows to move by one, and a tap on the value
-to type it instead, with the range checked for you. The band is one row because its two ends are
-one choice: the picker holds them both and keeps them from crossing.
+to type it instead, with the range checked for you. The band and the margins are one row each
+because each is one pair of choices: the picker holds both ends together and keeps them from
+crossing.
 
 The size of the text is never touched: it is the reader's own, and the margins are what the length
 of a line is made of. The top and bottom margins are left alone too: they change how many lines fit

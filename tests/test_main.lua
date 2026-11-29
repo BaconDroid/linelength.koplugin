@@ -101,11 +101,6 @@ end
 package.preload["gettext"] = function() return function(s) return s end end
 -- The pickers are KOReader's own; here they are returned as they were given, so a test can read the
 -- bounds the menu opened them with and drive their callback by hand.
-package.preload["ui/widget/spinwidget"] = function()
-    local W = {}
-    function W:new(o) o.is_spin_widget = true; return o end
-    return W
-end
 package.preload["ui/widget/doublespinwidget"] = function()
     local W = {}
     function W:new(o) o.is_double_spin_widget = true; return o end
@@ -390,9 +385,18 @@ expect("the tune menu item", items.linelength_tune and items.linelength_tune.tex
 expect("the tune action is registered", type(actions["linelength_tune"]), "table")
 expect("the tune action event", actions["linelength_tune"] and actions["linelength_tune"].event, "LinelengthTune")
 expect("the tune action title", actions["linelength_tune"] and actions["linelength_tune"].title, "Line length: this book")
-expect("the settings menu item", items.linelength_settings and items.linelength_settings.text, "Line length: settings")
-expect("the settings menu item goes in the Typeset menu", items.linelength_settings and items.linelength_settings.sorting_hint, "typeset")
-expect("the settings menu has a sub menu", type(items.linelength_settings and items.linelength_settings.sub_item_table_func), "function")
+expect("the settings menu item", items.linelength_tune_settings and items.linelength_tune_settings.text, "Line length: settings")
+expect("the settings menu item goes in the Typeset menu", items.linelength_tune_settings and items.linelength_tune_settings.sorting_hint, "typeset")
+expect("the settings menu has a sub menu", type(items.linelength_tune_settings and items.linelength_tune_settings.sub_item_table_func), "function")
+-- The menu sorter places unsaved ids in Typeset by their id's alphabetical order, so the id is
+-- chosen to sort after the two actions: this page, this book, settings, last.
+local ids = {}
+for _k, v in pairs(items) do
+    if v.sorting_hint == "typeset" then ids[#ids + 1] = _k end
+end
+table.sort(ids)
+expect("the three Typeset entries sort to page, tune, settings", table.concat(ids, ","),
+    "linelength_page,linelength_tune,linelength_tune_settings")
 expect("the switch is in the settings, not in the menu", items.linelength_auto_tune, nil)
 expect("sample action registered", type(actions["linelength_sample"]), "table")
 expect("sample action event", actions["linelength_sample"] and actions["linelength_sample"].event, "LinelengthSample")
@@ -1571,10 +1575,10 @@ local function tests_sample()
         "Tuned to 58 characters.")
     G_reader_settings.data = {}
 
-    -- The settings menu: two switches, the band in one picker, and the margins each in their own.
+    -- The settings menu: two switches, then the two pairs of numbers, each in one picker.
     local menu = auto_plugin:settingsMenu()
-    expect("the settings menu has exactly five entries", #menu, 5)
-    local found_switch, found_numbers = false, 0
+    expect("the settings menu has exactly four entries", #menu, 4)
+    local found_switch = false
     for _i, item in ipairs(menu) do
         if item.text_func then
             local text = item.text_func()
@@ -1582,12 +1586,8 @@ local function tests_sample()
                 found_switch = true
             end
         end
-        if item.text_func and item.text_func():find("margin") then
-            found_numbers = found_numbers + 1
-        end
     end
     expect("the settings menu holds the switch", found_switch, true)
-    expect("the settings menu holds both margins", found_numbers, 2)
     for _i, item in ipairs(menu) do
         expect("no number hides behind a Less/More submenu", item.sub_item_table, nil)
     end
@@ -1649,42 +1649,41 @@ local function tests_sample()
     expect("the row shows the band after it changed", menu[3].text_func(), "Band: 58 to 59")
     G_reader_settings.data = {}
 
-    -- A margin opens its own picker, held inside the bounds of the page card, and clamped against
-    -- the other end so the two cannot cross.
+    -- The margins are a pair in one picker too, held inside the bounds of the page card.
     menu = auto_plugin:settingsMenu()
-    local biggest = menu[5]
-    expect("the biggest margin is the last entry", biggest.text_func(), "Biggest margin: 50")
+    local margins = menu[4]
+    expect("the margins are the last entry", margins.text_func(), "Margins: 10 to 50")
     shown = {}
-    biggest.callback()
+    margins.callback()
     local margin_picker = shown[#shown]
     expect("tapping it opens its picker", type(margin_picker), "table")
-    expect("the picker starts at the margin the reader chose", margin_picker.value, 50)
-    expect("and goes no wider than the card allows", margin_picker.value_max, 140)
-    expect("nor narrower than its pair", margin_picker.value_min, 10)
-    expect("it asks for whole numbers", margin_picker.precision, "%d")
+    expect("the picker starts at the margins the reader chose", margin_picker.left_value, 10)
+    expect("and at the widest end", margin_picker.right_value, 50)
+    expect("and goes no wider than the card allows", margin_picker.left_max, 140)
+    expect("nor past zero", margin_picker.right_min, 0)
+    expect("the picker says which is which", margin_picker.left_text, "Smallest margin")
+    expect("and the range between them", margin_picker.is_range, true)
+    expect("it asks for whole numbers", margin_picker.left_precision, "%d")
 
     -- The typed input takes any number it is given: the stored value stays a whole number inside
-    -- the bounds, the way the stepper kept it.
-    margin_picker.callback({ value = 61.4 })
-    expect("a typed value is stored rounded", settings_plugin:settings().margin_max, 61)
-    margin_picker.callback({ value = 900 })
+    -- the bounds, and a crossed pair is put the way round it was meant.
+    margin_picker.callback(61.4, 40)
+    expect("a crossed pair is put right way round", settings_plugin:settings().margin_min, 40)
+    expect("and a typed value is stored rounded", settings_plugin:settings().margin_max, 61)
+    margin_picker.callback(10, 900)
     expect("and a value past the bound is held to it", settings_plugin:settings().margin_max, 140)
-    margin_picker.callback({ value = 50 })
+    margin_picker.callback(10, 50)
+    expect("a straight pair is stored as typed", settings_plugin:settings().margin_min, 10)
+    expect("both ends of the straight pair", settings_plugin:settings().margin_max, 50)
+    menu = auto_plugin:settingsMenu()
+    expect("the row shows the margins after they changed", menu[4].text_func(), "Margins: 10 to 50")
 
-    -- The smallest margin is bounded by the biggest one, read when the picker opens.
+    -- A pair saved crossed by hand in the settings file still starts right way round.
     G_reader_settings.data = { linelength_margin_min = 50, linelength_margin_max = 50 }
     menu = auto_plugin:settingsMenu()
     shown = {}
     menu[4].callback()
-    expect("the smallest margin picker starts where the reader set it", shown[#shown].value, 50)
-    expect("and cannot go past the biggest one", shown[#shown].value_max, 50)
-    shown[#shown].callback({ value = 50 })
-    expect("the smallest margin does not go above the biggest one", settings_plugin:settings().margin_min, 50)
-    G_reader_settings.data = { linelength_margin_min = 20, linelength_margin_max = 20 }
-    menu = auto_plugin:settingsMenu()
-    shown = {}
-    menu[5].callback()
-    expect("the biggest margin cannot go below the smallest one", shown[#shown].value_min, 20)
+    expect("the picker starts where the reader set it", shown[#shown].left_value, 50)
     G_reader_settings.data = {}
 
     -- The settings are put back as they were.
