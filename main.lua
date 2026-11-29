@@ -1,9 +1,11 @@
--- Line length. Two ways in:
+-- Line length. Three ways in:
 --  * select text: adds one button to the dialog (Select, Highlight, Copy, ...) that shows the length of
 --    the selection in characters and how that reads as a line of text. Tap it for the details: characters
 --    with and without spaces, words, and the ranges.
 --  * the whole page: "Line length: this page" in the Typeset menu (also an action you can put on a gesture)
 --    shows the longest lines on the page that is on screen, rated by the longest one.
+--  * a book by itself: "Line length: this book" moves the margins until the lines hold a good
+--    length, and can be set to run when a book opens at its first page.
 local Device = require("device")
 local Dispatcher = require("dispatcher")
 local Event = require("ui/event")
