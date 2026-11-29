@@ -75,7 +75,7 @@ in the settings.
 |:----------------------------------|:------------------------------------------------------|--------:|
 | Line length: auto-tune            | tunes a book every time it opens at its first page    |     off |
 | Line length: tune message         | says what the automatic tune did, at book open        |      on |
-| Band: 56 to 60                    | the low end and the high end, in one picker           |  56 - 60 |
+| Band: 56 to 60                    | the low end and the high end, in one picker           |   56-60 |
 | Smallest margin                   | how narrow the margins may go                         |      10 |
 | Biggest margin                    | how wide the margins may go                           |      50 |
 
