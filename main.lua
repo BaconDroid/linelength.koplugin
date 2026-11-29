@@ -1,4 +1,4 @@
--- Line length. Two ways in:
+-- Line length. Three ways in:
 --  * select text: adds one button to the dialog (Select, Highlight, Copy, ...) that shows the length of
 --    the selection in characters and how that reads as a line of text. Tap it for the details: characters
 --    with and without spaces, words, and the ranges.
@@ -348,8 +348,9 @@ function LineLength:onReaderReady()
             return
         end
         -- The automatic tune is the manual one, run for the reader: it says what it did, so a reader
-        -- opening a book knows the margins were moved and why.
-        self:tuneNow()
+        -- opening a book knows the margins were moved and why. The message is the reader's to turn
+        -- off in the settings; the tune itself is not optional, that is what the switch above is for.
+        self:tuneNow(not settings.notify)
     end)
 end
 
@@ -430,33 +431,37 @@ function LineLength:onLinelengthSample()
     return true
 end
 
--- Tunes the book now, and says what came of it. The book is measured again even when it is already
--- within the band: this is the action the reader reaches for when a book does not look right.
-function LineLength:tuneNow()
+-- Tunes the book now, and says what came of it unless it is quiet. The book is measured again even
+-- when it is already within the band: this is the action the reader reaches for when a book does not
+-- look right. Quiet only silences the messages; the tune runs the same, and failures are still
+-- logged, so a reader who switched the message off still gets the margins they asked for.
+function LineLength:tuneNow(quiet)
     local settings = self:settings()
-    UIManager:show(InfoMessage:new{ text = _("Tuning..."), timeout = 1 })
+    local function say(message, timeout)
+        if quiet then
+            return
+        end
+        UIManager:show(InfoMessage:new{ text = message, timeout = timeout })
+    end
+    say(_("Tuning..."), 1)
     UIManager:tickAfterNext(function()
         local ok_tune, result = pcall(function() return (self:autoTune(settings)) end)
         if not ok_tune then
             logger.warn("linelength: the auto-tune failed:", result)
-            UIManager:show(InfoMessage:new{ text = _("Could not tune this book.") })
+            say(_("Could not tune this book."))
             return
         end
         -- A book that could not be measured has no count to show: the message about nothing to change
         -- is for a book that was measured and is already there.
         if not result or result.chars == nil then
             logger.warn("linelength: the auto-tune could not measure the book")
-            UIManager:show(InfoMessage:new{ text = _("Could not tune this book.") })
+            say(_("Could not tune this book."))
             return
         end
         if result.changed then
-            UIManager:show(InfoMessage:new{
-                text = T(_("Tuned to %1 characters."), n(result.chars)),
-            })
+            say(T(_("Tuned to %1 characters."), n(result.chars)))
         else
-            UIManager:show(InfoMessage:new{
-                text = T(_("Already %1 characters, nothing to change."), n(result.chars)),
-            })
+            say(T(_("Already %1 characters, nothing to change."), n(result.chars)))
         end
     end)
 end
@@ -490,12 +495,15 @@ function LineLength:onLinelengthPage()
     return true
 end
 
--- What the reader chose for the auto-tune: the switch, the band the lines are held to, and how far
--- the margins may go. They are kept the way KOReader keeps a plugin's settings, in the reader's own
--- settings file.
+-- What the reader chose for the auto-tune: the switch, whether it says what it did, the band the
+-- lines are held to, and how far the margins may go. They are kept the way KOReader keeps a plugin's
+-- settings, in the reader's own settings file.
 function LineLength:settings()
     return {
         enabled = G_reader_settings:isTrue("linelength_auto_tune"),
+        -- "not false" rather than isTrue: a settings file that never saw the key still wants the
+        -- message, so the default is on and only an explicit no turns it off.
+        notify = G_reader_settings:readSetting("linelength_auto_tune_notify") ~= false,
         band_min = tonumber(G_reader_settings:readSetting("linelength_band_min")) or AutoTune.BAND_MIN,
         band_max = tonumber(G_reader_settings:readSetting("linelength_band_max")) or AutoTune.BAND_MAX,
         margin_min = tonumber(G_reader_settings:readSetting("linelength_margin_min")) or AutoTune.MARGIN_MIN,
@@ -505,6 +513,7 @@ end
 
 function LineLength:saveSettings(settings)
     G_reader_settings:saveSetting("linelength_auto_tune", settings.enabled)
+    G_reader_settings:saveSetting("linelength_auto_tune_notify", settings.notify)
     G_reader_settings:saveSetting("linelength_band_min", settings.band_min)
     G_reader_settings:saveSetting("linelength_band_max", settings.band_max)
     G_reader_settings:saveSetting("linelength_margin_min", settings.margin_min)
@@ -529,6 +538,19 @@ function LineLength:settingsMenu()
         keep_menu_open = true,
         callback = function()
             settings.enabled = not settings.enabled
+            save()
+        end,
+    }
+    -- Whether the automatic tune says what it did when a book opens. The action itself always
+    -- speaks: it was asked for, and a reader who taps it expects an answer.
+    local notify_switch = {
+        text_func = function()
+            return settings.notify and _("Line length: say what it did: on")
+                or _("Line length: say what it did: off")
+        end,
+        keep_menu_open = true,
+        callback = function()
+            settings.notify = not settings.notify
             save()
         end,
     }
@@ -574,6 +596,7 @@ function LineLength:settingsMenu()
     end
     return {
         switch,
+        notify_switch,
         number(_("Shortest line"), "band_min", 1, 30, 80, "band_max", true),
         number(_("Longest line"), "band_max", 1, 30, 80, "band_min", false),
         number(_("Smallest margin"), "margin_min", 1, 0, 140, "margin_max", true),
