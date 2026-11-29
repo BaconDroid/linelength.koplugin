@@ -62,8 +62,8 @@ Two more entries in the Typeset menu:
 
 - **Line length: this book** moves the margins of the book until the lines hold the length the
   auto-tune aims for, and says what came of it.
-- **Line length: settings** holds the switch of the automatic tune, the band of line lengths and the
-  bounds of the margins, under one entry.
+- **Line length: settings** holds the switches of the automatic tune, the band of line lengths and
+  the bounds of the margins, under one entry.
 
 The tune and the sample are also actions, so they can be put on a gesture: *Line length: this book*
 tunes the book, and *Line length: this book (sample)* measures the longest line of a few pages and
@@ -74,6 +74,7 @@ in the settings.
 | Setting                           | What it means                                         | Default |
 |:----------------------------------|:------------------------------------------------------|--------:|
 | Line length: auto-tune            | tunes a book every time it opens at its first page    |     off |
+| Line length: say what it did      | says what the automatic tune did, at book open        |      on |
 | Shortest line                     | the low end of the band the tuning aims the lines at  |      56 |
 | Longest line                      | the high end of the band                              |      60 |
 | Smallest margin                   | how narrow the margins may go                         |      10 |
@@ -92,10 +93,11 @@ settings.
 The margins are saved with the book, the way KOReader saves the margins a reader sets by hand, and
 the book is tuned every time it is opened at its first page. The automatic tune is the *Line length:
 this book* action, run at the moment the book opens: it measures the pages, moves the margins if
-the lines are outside the band, and says what it did, the way it does when the reader asks for it. A
+the lines are outside the band, and says what it did, unless the reader switched that message off. A
 book that is already within the band, with both margins inside the bounds the reader set, keeps the
 margins it has, and says so. A margin outside those bounds is brought back inside them first, even
-when the lines already read well.
+when the lines already read well. The *Line length: say what it did* switch silences that message
+only: the tune still runs, and asking for it by hand always gets an answer.
 
 ## What the ranges are
 

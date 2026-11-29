@@ -1454,6 +1454,7 @@ local function tests_sample()
     settings_plugin:init()
     local settings = settings_plugin:settings()
     expect("the auto-tune is off by default", settings.enabled, false)
+    expect("the message it speaks is on by default", settings.notify, true)
     expect("the margins start at 10", settings.margin_min, 10)
     expect("the margins end at 50", settings.margin_max, 50)
 
@@ -1487,16 +1488,32 @@ local function tests_sample()
     -- the margins moved. The message comes from tuneNow, which the automatic path now calls.
     local said = {}
     auto_plugin.autoTune = function() return { steps = 1, chars = 58, changed = true, margin = 22 } end
-    auto_plugin.tuneNow = function()
-        said[#said + 1] = "tuneNow"
-        return LineLength.tuneNow(auto_plugin)
+    auto_plugin.tuneNow = function(_self, quiet)
+        said[#said + 1] = quiet
+        return LineLength.tuneNow(_self, quiet)
     end
     shown = {}
     G_reader_settings.data = { linelength_auto_tune = true }
     auto_plugin:onReaderReady()
     expect("the automatic tune goes through the manual action", #said, 1)
+    expect("and it speaks when the reader has not said otherwise", said[1], false)
     expect("and the reader is told what happened", shown[#shown] and shown[#shown].text,
         "Tuned to 58 characters.")
+
+    -- The message can be turned off: the tune still runs at book open, it just says nothing. It is
+    -- the message the reader is done with, not the tune.
+    local quiet_said = {}
+    auto_plugin.tuneNow = function(_self, quiet)
+        quiet_said[#quiet_said + 1] = quiet
+        return LineLength.tuneNow(_self, quiet)
+    end
+    shown = {}
+    G_reader_settings.data = { linelength_auto_tune = true, linelength_auto_tune_notify = false }
+    auto_plugin:onReaderReady()
+    expect("the automatic tune still runs with the message off", #quiet_said, 1)
+    expect("and it is asked to be quiet", quiet_said[1], true)
+    expect("and nothing is shown at book open", #shown, 0)
+    G_reader_settings.data = { linelength_auto_tune = true }
 
     -- It runs when the book is opened at its start, and nowhere else: a book picked up where it was
     -- left keeps the layout the reader is reading it with.
@@ -1533,9 +1550,18 @@ local function tests_sample()
     tune_plugin:tuneNow()
     expect("the tune says when it could not measure the book", shown[#shown].text, "Could not tune this book.")
 
+    -- The action always speaks, even with the message off: it was asked for, so it answers.
+    G_reader_settings.data = { linelength_auto_tune_notify = false }
+    shown = {}
+    tune_plugin.autoTune = function() return { steps = 1, chars = 58, changed = true, margin = 30 } end
+    tune_plugin:tuneNow()
+    expect("the action still says what it did with the message off", shown[#shown].text,
+        "Tuned to 58 characters.")
+    G_reader_settings.data = {}
+
     -- The settings menu: the switch, and the numbers, each with a step of one.
     local menu = auto_plugin:settingsMenu()
-    expect("the settings menu has exactly five entries", #menu, 5)
+    expect("the settings menu has exactly six entries", #menu, 6)
     local found_switch, found_numbers = false, 0
     for _i, item in ipairs(menu) do
         if item.text_func then
@@ -1563,6 +1589,21 @@ local function tests_sample()
     switch.callback()
     expect("and flips it back", settings_plugin:settings().enabled, before)
     expect("and reads off again", switch.text_func(), "Line length: auto-tune off")
+
+    -- The second switch is the message: it reads off when the reader turned it off, and keeps the
+    -- choice, so a book opens without a word the next time too.
+    G_reader_settings.data = { linelength_auto_tune_notify = false }
+    menu = auto_plugin:settingsMenu()
+    local message = menu[2]
+    expect("the message switch is second", type(message), "table")
+    expect("the message switch reads off", message.text_func(), "Line length: say what it did: off")
+    local message_before = settings_plugin:settings().notify
+    message.callback()
+    expect("and flips the setting", settings_plugin:settings().notify, not message_before)
+    expect("and reads on", message.text_func(), "Line length: say what it did: on")
+    message.callback()
+    expect("and flips it back", settings_plugin:settings().notify, message_before)
+    G_reader_settings.data = {}
 
     -- A number goes up and down by one.
     local margin_item = nil
