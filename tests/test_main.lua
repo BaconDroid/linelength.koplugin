@@ -1596,11 +1596,11 @@ local function tests_sample()
     menu = auto_plugin:settingsMenu()
     local message = menu[2]
     expect("the message switch is second", type(message), "table")
-    expect("the message switch reads off", message.text_func(), "Line length: say what it did: off")
+    expect("the message switch reads off", message.text_func(), "Line length: tune message off")
     local message_before = settings_plugin:settings().notify
     message.callback()
     expect("and flips the setting", settings_plugin:settings().notify, not message_before)
-    expect("and reads on", message.text_func(), "Line length: say what it did: on")
+    expect("and reads on", message.text_func(), "Line length: tune message on")
     message.callback()
     expect("and flips it back", settings_plugin:settings().notify, message_before)
     G_reader_settings.data = {}

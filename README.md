@@ -74,7 +74,7 @@ in the settings.
 | Setting                           | What it means                                         | Default |
 |:----------------------------------|:------------------------------------------------------|--------:|
 | Line length: auto-tune            | tunes a book every time it opens at its first page    |     off |
-| Line length: say what it did      | says what the automatic tune did, at book open        |      on |
+| Line length: tune message         | says what the automatic tune did, at book open        |      on |
 | Shortest line                     | the low end of the band the tuning aims the lines at  |      56 |
 | Longest line                      | the high end of the band                              |      60 |
 | Smallest margin                   | how narrow the margins may go                         |      10 |
@@ -96,7 +96,7 @@ this book* action, run at the moment the book opens: it measures the pages, move
 the lines are outside the band, and says what it did, unless the reader switched that message off. A
 book that is already within the band, with both margins inside the bounds the reader set, keeps the
 margins it has, and says so. A margin outside those bounds is brought back inside them first, even
-when the lines already read well. The *Line length: say what it did* switch silences that message
+when the lines already read well. The *Line length: tune message* switch silences that message
 only: the tune still runs, and asking for it by hand always gets an answer.
 
 ## What the ranges are
