@@ -99,6 +99,18 @@ package.preload["logger"] = function()
     }
 end
 package.preload["gettext"] = function() return function(s) return s end end
+-- The pickers are KOReader's own; here they are returned as they were given, so a test can read the
+-- bounds the menu opened them with and drive their callback by hand.
+package.preload["ui/widget/spinwidget"] = function()
+    local W = {}
+    function W:new(o) o.is_spin_widget = true; return o end
+    return W
+end
+package.preload["ui/widget/doublespinwidget"] = function()
+    local W = {}
+    function W:new(o) o.is_double_spin_widget = true; return o end
+    return W
+end
 package.preload["ffi/util"] = function()
     return { template = function(str, ...)
         local args = { ... }
@@ -1559,9 +1571,9 @@ local function tests_sample()
         "Tuned to 58 characters.")
     G_reader_settings.data = {}
 
-    -- The settings menu: the switch, and the numbers, each with a step of one.
+    -- The settings menu: two switches, the band in one picker, and the margins each in their own.
     local menu = auto_plugin:settingsMenu()
-    expect("the settings menu has exactly six entries", #menu, 6)
+    expect("the settings menu has exactly five entries", #menu, 5)
     local found_switch, found_numbers = false, 0
     for _i, item in ipairs(menu) do
         if item.text_func then
@@ -1570,12 +1582,15 @@ local function tests_sample()
                 found_switch = true
             end
         end
-        if item.sub_item_table then
+        if item.text_func and item.text_func():find("margin") then
             found_numbers = found_numbers + 1
         end
     end
     expect("the settings menu holds the switch", found_switch, true)
-    expect("the settings menu holds the numbers", found_numbers, 4)
+    expect("the settings menu holds both margins", found_numbers, 2)
+    for _i, item in ipairs(menu) do
+        expect("no number hides behind a Less/More submenu", item.sub_item_table, nil)
+    end
 
     -- The switch is the first entry, and it flips the setting and keeps it.
     local switch = menu[1]
@@ -1605,41 +1620,73 @@ local function tests_sample()
     expect("and flips it back", settings_plugin:settings().notify, message_before)
     G_reader_settings.data = {}
 
-    -- A number goes up and down by one.
-    local margin_item = nil
-    for _i, item in ipairs(menu) do
-        if item.sub_item_table then
-            local label = item.text_func()
-            if label:find("Biggest margin") then margin_item = item end
-        end
-    end
-    expect("the biggest margin is in the menu", margin_item ~= nil, true)
-    local value = settings_plugin:settings().margin_max
-    margin_item.sub_item_table[2].callback()
-    expect("a number goes up by one", settings_plugin:settings().margin_max, value + 1)
-    margin_item.sub_item_table[1].callback()
-    expect("and back down", settings_plugin:settings().margin_max, value)
+    -- The band is one row showing both ends: tapping it opens the picker with both spinners, each
+    -- held to the range the menu offers.
+    menu = auto_plugin:settingsMenu()
+    local band = menu[3]
+    expect("the band is the third entry", band.text_func(), "Band: 56 to 60")
+    shown = {}
+    band.callback()
+    local band_picker = shown[#shown]
+    expect("tapping the band opens its picker", type(band_picker), "table")
+    expect("the picker starts at the band the reader chose", band_picker.left_value, 56)
+    expect("and at the other end", band_picker.right_value, 60)
+    expect("and cannot go below the floor", band_picker.left_min, 30)
+    expect("nor above the ceiling", band_picker.right_max, 80)
+    expect("the picker says which is which", band_picker.left_text, "Shortest line")
+    expect("and the range between them", band_picker.is_range, true)
+    expect("the picker asks for whole numbers", band_picker.left_precision, "%d")
 
-    -- The two ends of a pair never cross: the smallest margin cannot go past the biggest one.
-    -- The menu reads the settings when it is built, so it is built again for each case.
-    local function menuItem(label)
-        for _i, item in ipairs(auto_plugin:settingsMenu()) do
-            if item.sub_item_table and item.text_func():find(label) then return item end
-        end
-    end
-    -- The margins.
+    -- Applying it stores the pair, and a crossed pair typed in is put the right way round.
+    G_reader_settings.data = {}
+    band_picker.callback(70, 50)
+    expect("a crossed band is stored the way round it was meant", settings_plugin:settings().band_min, 50)
+    expect("both ends are kept", settings_plugin:settings().band_max, 70)
+    band_picker.callback(58, 59)
+    expect("and a straight pair is stored as typed", settings_plugin:settings().band_min, 58)
+    expect("both ends of the straight pair", settings_plugin:settings().band_max, 59)
+    menu = auto_plugin:settingsMenu()
+    expect("the row shows the band after it changed", menu[3].text_func(), "Band: 58 to 59")
+    G_reader_settings.data = {}
+
+    -- A margin opens its own picker, held inside the bounds of the page card, and clamped against
+    -- the other end so the two cannot cross.
+    menu = auto_plugin:settingsMenu()
+    local biggest = menu[5]
+    expect("the biggest margin is the last entry", biggest.text_func(), "Biggest margin: 50")
+    shown = {}
+    biggest.callback()
+    local margin_picker = shown[#shown]
+    expect("tapping it opens its picker", type(margin_picker), "table")
+    expect("the picker starts at the margin the reader chose", margin_picker.value, 50)
+    expect("and goes no wider than the card allows", margin_picker.value_max, 140)
+    expect("nor narrower than its pair", margin_picker.value_min, 10)
+    expect("it asks for whole numbers", margin_picker.precision, "%d")
+
+    -- The typed input takes any number it is given: the stored value stays a whole number inside
+    -- the bounds, the way the stepper kept it.
+    margin_picker.callback({ value = 61.4 })
+    expect("a typed value is stored rounded", settings_plugin:settings().margin_max, 61)
+    margin_picker.callback({ value = 900 })
+    expect("and a value past the bound is held to it", settings_plugin:settings().margin_max, 140)
+    margin_picker.callback({ value = 50 })
+
+    -- The smallest margin is bounded by the biggest one, read when the picker opens.
     G_reader_settings.data = { linelength_margin_min = 50, linelength_margin_max = 50 }
-    local biggest = menuItem("Biggest margin")
-    expect("the biggest margin is in the menu", biggest ~= nil, true)
-    biggest.sub_item_table[1].callback()
-    expect("the biggest margin does not go below the smallest one", settings_plugin:settings().margin_max, 50)
-    expect("and the step that would do it is not offered", biggest.sub_item_table[1].enabled_func(), false)
+    menu = auto_plugin:settingsMenu()
+    shown = {}
+    menu[4].callback()
+    expect("the smallest margin picker starts where the reader set it", shown[#shown].value, 50)
+    expect("and cannot go past the biggest one", shown[#shown].value_max, 50)
+    shown[#shown].callback({ value = 50 })
+    expect("the smallest margin does not go above the biggest one", settings_plugin:settings().margin_min, 50)
     G_reader_settings.data = { linelength_margin_min = 20, linelength_margin_max = 20 }
-    local smallest = menuItem("Smallest margin")
-    expect("the smallest margin is in the menu", smallest ~= nil, true)
-    smallest.sub_item_table[2].callback()
-    expect("the smallest margin does not go above the biggest one", settings_plugin:settings().margin_min, 20)
-    expect("and the step that would do it is not offered", smallest.sub_item_table[2].enabled_func(), false)
+    menu = auto_plugin:settingsMenu()
+    shown = {}
+    menu[5].callback()
+    expect("the biggest margin cannot go below the smallest one", shown[#shown].value_min, 20)
+    G_reader_settings.data = {}
+
     -- The settings are put back as they were.
     G_reader_settings.data = {}
 end

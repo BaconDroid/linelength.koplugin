@@ -10,6 +10,8 @@ local Device = require("device")
 local Dispatcher = require("dispatcher")
 local Event = require("ui/event")
 local InfoMessage = require("ui/widget/infomessage")
+local SpinWidget = require("ui/widget/spinwidget")
+local DoubleSpinWidget = require("ui/widget/doublespinwidget")
 local UIManager = require("ui/uimanager")
 local WidgetContainer = require("ui/widget/container/widgetcontainer")
 local logger = require("logger")
@@ -522,12 +524,18 @@ function LineLength:saveSettings(settings)
 end
 
 
--- The settings of the auto-tune, as a menu: the switch, and the numbers that decide what it does.
--- Each number is a step of 1, and the menu shows what it is set to now.
+-- The settings of the auto-tune, as a menu: the switches, and the numbers that decide what it does.
+-- Tapping a number opens the reader's own picker: a spinner, and a tap on the value to type it
+-- instead, with the range checked for you. The menu shows what it is set to now.
 function LineLength:settingsMenu()
     local settings = self:settings()
     local function save()
         self:saveSettings(settings)
+    end
+    local function refresh(touchmenu_instance)
+        if touchmenu_instance then
+            touchmenu_instance:updateItems()
+        end
     end
     -- The switch stays open on its own menu: it is one of the settings, not a way out of them.
     local switch = {
@@ -554,53 +562,98 @@ function LineLength:settingsMenu()
             save()
         end,
     }
-    -- A number, with a step of one. The bounds a number is given here are its own. A number that is
-    -- one end of a pair also gets the other end of the pair as a bound, so that the two can never
-    -- cross: `other_above` says the other end of the pair is the upper one.
-    local function number(label, key, step, min, max, other_key, other_above)
-        local function limit(direction)
-            if not other_key then
-                return direction > 0 and max or min
+    -- One number, in its own picker. The bounds come from the constants the tune and the page card
+    -- use, so the menu and the loop can never disagree about what a value may be. The other end of a
+    -- pair is read when the picker opens, so two ends of a pair cannot cross: `other_above` says the
+    -- other end is the upper one.
+    local function number(label, key, min, max, other_key, other_above)
+        local function bounds()
+            local other = other_key and tonumber(settings[other_key])
+            if not other then
+                return min, max
             end
-            local other = tonumber(settings[other_key]) or (direction > 0 and max or min)
-            -- The other end of the pair is above this one: it bounds the step up, and not down.
             if other_above then
-                return direction > 0 and math.min(max, other) or min
+                return min, math.min(max, other)
             end
-            return direction > 0 and max or math.max(min, other)
+            return math.max(min, other), max
         end
         return {
             text_func = function()
                 return T(_("%1: %2"), label, tostring(settings[key]))
             end,
             keep_menu_open = true,
-            sub_item_table = {
-                {
-                    text = T(_("Less %1"), label),
-                    enabled_func = function() return settings[key] > limit(-1) end,
-                    callback = function()
-                        settings[key] = math.max(limit(-1), settings[key] - step)
+            callback = function(touchmenu_instance)
+                local low, high = bounds()
+                UIManager:show(SpinWidget:new{
+                    title_text = label,
+                    value = tonumber(settings[key]) or low,
+                    value_min = low,
+                    value_max = high,
+                    precision = "%d",
+                    ok_text = _("Set"),
+                    callback = function(spin)
+                        -- The picker's typed input accepts any number it is given: keep the stored
+                        -- value an integer, as the stepper always did, and inside the bounds the
+                        -- picker was opened with.
+                        local picked = math.floor(spin.value + 0.5)
+                        settings[key] = math.max(low, math.min(high, picked))
                         save()
+                        refresh(touchmenu_instance)
                     end,
-                },
-                {
-                    text = T(_("More %1"), label),
-                    enabled_func = function() return settings[key] < limit(1) end,
-                    callback = function()
-                        settings[key] = math.min(limit(1), settings[key] + step)
+                })
+            end,
+        }
+    end
+    -- Both ends of the band in one picker: two spinners with a range between them, so the reader
+    -- sets what the tune aims at as one thing instead of two numbers to keep in step.
+    local function band()
+        return {
+            text_func = function()
+                return T(_("Band: %1 to %2"),
+                    tostring(settings.band_min), tostring(settings.band_max))
+            end,
+            keep_menu_open = true,
+            callback = function(touchmenu_instance)
+                local low = math.max(AutoTune.BAND_FLOOR, math.min(AutoTune.BAND_CEILING,
+                    tonumber(settings.band_min) or AutoTune.BAND_MIN))
+                local high = math.max(AutoTune.BAND_FLOOR, math.min(AutoTune.BAND_CEILING,
+                    tonumber(settings.band_max) or AutoTune.BAND_MAX))
+                UIManager:show(DoubleSpinWidget:new{
+                    title_text = _("The band of line lengths"),
+                    left_text = _("Shortest line"),
+                    right_text = _("Longest line"),
+                    left_value = low,
+                    right_value = high,
+                    left_min = AutoTune.BAND_FLOOR,
+                    left_max = AutoTune.BAND_CEILING,
+                    right_min = AutoTune.BAND_FLOOR,
+                    right_max = AutoTune.BAND_CEILING,
+                    left_precision = "%d",
+                    right_precision = "%d",
+                    is_range = true,
+                    ok_text = _("Set"),
+                    callback = function(band_low, band_high)
+                        -- The two spinners are independent, so a crossed pair can be typed in. Put
+                        -- it the way round the reader meant before it is stored: the target the
+                        -- tune aims at is the middle of the two, and an inverted pair has no middle.
+                        if band_low > band_high then
+                            band_low, band_high = band_high, band_low
+                        end
+                        settings.band_min = math.floor(band_low + 0.5)
+                        settings.band_max = math.floor(band_high + 0.5)
                         save()
+                        refresh(touchmenu_instance)
                     end,
-                },
-            },
+                })
+            end,
         }
     end
     return {
         switch,
         notify_switch,
-        number(_("Shortest line"), "band_min", 1, 30, 80, "band_max", true),
-        number(_("Longest line"), "band_max", 1, 30, 80, "band_min", false),
-        number(_("Smallest margin"), "margin_min", 1, 0, 140, "margin_max", true),
-        number(_("Biggest margin"), "margin_max", 1, 0, 140, "margin_min", false),
+        band(),
+        number(_("Smallest margin"), "margin_min", Layout.MARGIN_MIN, Layout.MARGIN_MAX, "margin_max", true),
+        number(_("Biggest margin"), "margin_max", Layout.MARGIN_MIN, Layout.MARGIN_MAX, "margin_min", false),
     }
 end
 
