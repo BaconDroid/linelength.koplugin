@@ -545,8 +545,8 @@ function LineLength:settingsMenu()
     -- speaks: it was asked for, and a reader who taps it expects an answer.
     local notify_switch = {
         text_func = function()
-            return settings.notify and _("Line length: say what it did: on")
-                or _("Line length: say what it did: off")
+            return settings.notify and _("Line length: tune message on")
+                or _("Line length: tune message off")
         end,
         keep_menu_open = true,
         callback = function()
