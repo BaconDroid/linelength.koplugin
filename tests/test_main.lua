@@ -139,25 +139,6 @@ local function expect(name, got, want)
     end
 end
 
--- The plugin's own settings file, as KOReader keeps it: a table of settings, read and written as one.
-local plugin_settings = { settings = {} }
-package.preload["datastorage"] = function()
-    return { getSettingsDir = function() return "/tmp/koreader/settings" end }
-end
-package.preload["luasettings"] = function()
-    return { open = function()
-        return {
-            readSetting = function(_self, key, default)
-                local value = plugin_settings[key]
-                if value == nil then return default end
-                return value
-            end,
-            writeSetting = function(_self, key, value) plugin_settings[key] = value end,
-            flush = function() end,
-        }
-    end }
-end
-
 local LineLength = require("main")
 expect("plugin name", LineLength.name, "linelength")
 expect("only loads inside a book", LineLength.is_doc_only, true)

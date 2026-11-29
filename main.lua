@@ -5,7 +5,6 @@
 --  * the whole page: "Line length: this page" in the Typeset menu (also an action you can put on a gesture)
 --    shows the longest lines on the page that is on screen, rated by the longest one.
 local Device = require("device")
-local Blitbuffer = require("ffi/blitbuffer")
 local Dispatcher = require("dispatcher")
 local Event = require("ui/event")
 local InfoMessage = require("ui/widget/infomessage")
@@ -18,10 +17,8 @@ local T = require("ffi/util").template
 
 local Counter = require("linelength/counter")
 local Layout = require("linelength/layout")
-local PageLines = require("linelength/pagelines")
 local Rating = require("linelength/rating")
 local Report = require("linelength/report")
-local Sample = require("linelength/sample")
 local AutoTune = require("linelength/autotune")
 local Measure = require("linelength/measure")
 
